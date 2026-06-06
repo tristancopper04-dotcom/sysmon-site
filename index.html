@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SysMon — System Resource Monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+/* ── Reset & Root ── */
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+:root {
+  --bg:      #07070e;
+  --bg2:     #0d0d1a;
+  --bg3:     #111120;
+  --bg4:     #181828;
+  --border:  #1c1c30;
+  --border2: #252538;
+  --accent:  #b57aff;
+  --accent2: #8a3fff;
+  --accent3: #d4a8ff;
+  --dim:     #333350;
+  --text:    #ede8ff;
+  --muted:   #6a6a8a;
+  --green:   #4fffb0;
+  --red:     #ff4d6d;
+  --yellow:  #ffe566;
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Syne', sans-serif;
+  overflow-x: hidden;
+  cursor: default;
+}
+
+/* ── Noise overlay ── */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.4;
+}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 99px; }
+
+/* ── Nav ── */
+nav {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 60px;
+  background: rgba(7,7,14,0.85);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border);
+}
+
+.nav-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+}
+
+.nav-dot {
+  width: 9px; height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 12px var(--accent);
+  animation: glow-pulse 2s ease-in-out infinite;
+}
+
+@keyframes glow-pulse {
+  0%,100% { box-shadow: 0 0 8px var(--accent); opacity:1; }
+  50%      { box-shadow: 0 0 24px var(--accent3); opacity:0.7; }
+}
+
+.nav-name {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 14px;
+  color: var(--accent);
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 36px;
+  list-style: none;
+}
+
+.nav-links a {
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+  transition: color .2s;
+  position: relative;
+}
+
+.nav-links a::after {
+  content: '';
+  position: absolute;
+  bottom: -3px; left: 0; right: 0;
+  height: 1px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transition: transform .2s;
+}
+
+.nav-links a:hover { color: var(--text); }
+.nav-links a:hover::after { transform: scaleX(1); }
+
+.nav-dl {
+  background: var(--accent2);
+  color: #fff !important;
+  padding: 8px 20px;
+  border-radius: 8px;
+  font-weight: 600;
+  transition: background .2s, transform .1s !important;
+  box-shadow: 0 0 20px rgba(138,63,255,0.4);
+}
+.nav-dl:hover { background: var(--accent) !important; transform: translateY(-1px); }
+.nav-dl::after { display:none !important; }
+
+/* ── Hero ── */
+#hero {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 120px 40px 80px;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Radial glow behind hero */
+#hero::after {
+  content: '';
+  position: absolute;
+  top: 30%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 700px; height: 700px;
+  background: radial-gradient(circle, rgba(138,63,255,0.12) 0%, transparent 70%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Grid lines */
+.hero-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size: 60px 60px;
+  opacity: 0.25;
+  mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black 0%, transparent 100%);
+  pointer-events: none;
+}
+
+.hero-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  animation: fadeUp 0.8s ease both;
+}
+
+@keyframes fadeUp {
+  from { opacity:0; transform:translateY(30px); }
+  to   { opacity:1; transform:translateY(0); }
+}
+
+.hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(181,122,255,0.08);
+  border: 1px solid rgba(181,122,255,0.2);
+  border-radius: 99px;
+  padding: 6px 16px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--accent3);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+.badge-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 8px var(--green);
+  animation: glow-pulse 1.5s infinite;
+}
+
+.hero-title {
+  font-size: clamp(52px, 8vw, 96px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -2px;
+}
+
+.hero-title .t-white { color: var(--text); }
+.hero-title .t-purple {
+  color: var(--accent);
+  text-shadow: 0 0 60px rgba(181,122,255,0.5);
+}
+
+.hero-sub {
+  font-size: clamp(15px, 2vw, 18px);
+  color: var(--muted);
+  max-width: 520px;
+  line-height: 1.7;
+  font-weight: 400;
+}
+
+.hero-btns {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 8px;
+}
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(135deg, var(--accent2), var(--accent));
+  color: #fff;
+  text-decoration: none;
+  padding: 14px 32px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  box-shadow: 0 0 40px rgba(138,63,255,0.4), 0 4px 20px rgba(0,0,0,0.4);
+  transition: transform .2s, box-shadow .2s;
+}
+.btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0 60px rgba(181,122,255,0.5), 0 8px 30px rgba(0,0,0,0.5);
+}
+
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  color: var(--muted);
+  text-decoration: none;
+  padding: 14px 28px;
+  border-radius: 10px;
+  border: 1px solid var(--border2);
+  font-size: 15px;
+  font-weight: 600;
+  transition: border-color .2s, color .2s, transform .2s;
+}
+.btn-ghost:hover { border-color: var(--accent2); color: var(--accent3); transform: translateY(-2px); }
+
+.hero-meta {
+  display: flex;
+  gap: 28px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--dim);
+  letter-spacing: 1px;
+  margin-top: 8px;
+}
+
+/* ── App Preview ── */
+#preview {
+  padding: 0 40px 100px;
+  display: flex;
+  justify-content: center;
+  position: relative;
+}
+
+.preview-glow {
+  position: absolute;
+  top: -60px; left: 50%;
+  transform: translateX(-50%);
+  width: 900px; height: 400px;
+  background: radial-gradient(ellipse, rgba(138,63,255,0.15) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.app-frame {
+  width: 100%;
+  max-width: 960px;
+  background: var(--bg2);
+  border: 1px solid var(--border2);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow:
+    0 0 0 1px rgba(181,122,255,0.1),
+    0 40px 80px rgba(0,0,0,0.7),
+    0 0 80px rgba(138,63,255,0.1);
+  animation: fadeUp 1s ease 0.3s both;
+}
+
+/* Fake titlebar */
+.frame-bar {
+  height: 38px;
+  background: var(--bg3);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+}
+
+.frame-dots { display: flex; gap: 7px; }
+.frame-dot  { width: 11px; height: 11px; border-radius: 50%; }
+.fd-r { background: #ff5f57; }
+.fd-y { background: #febc2e; }
+.fd-g { background: #28c840; }
+
+.frame-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--accent);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.frame-dot-live {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+  animation: glow-pulse 2s infinite;
+}
+
+/* Fake app body */
+.frame-body {
+  display: flex;
+  height: 420px;
+}
+
+.fake-sidebar {
+  width: 190px;
+  background: var(--bg2);
+  border-right: 1px solid var(--border);
+  padding: 16px 0;
+  flex-shrink: 0;
+}
+
+.fs-section {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8px;
+  color: var(--dim);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  padding: 6px 16px;
+}
+
+.fs-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 18px;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 500;
+  border-left: 2px solid transparent;
+}
+
+.fs-item.active { background: var(--bg3); border-left-color: var(--accent); color: var(--accent); }
+
+.fake-main {
+  flex: 1;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+/* Stat cards row */
+.fake-stats {
+  display: grid;
+  grid-template-columns: repeat(3,1fr);
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.fake-stat {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  position: relative;
+  overflow: hidden;
+}
+
+.fake-stat::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+}
+
+.fs-lbl {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8px;
+  color: var(--muted);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.fs-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--accent);
+  line-height: 1;
+  text-shadow: 0 0 20px rgba(181,122,255,0.4);
+}
+
+.fs-val small { font-size: 11px; color: var(--muted); font-weight: 400; }
+
+/* Ring in fake stat */
+.fs-ring {
+  position: absolute;
+  right: 10px; top: 50%;
+  transform: translateY(-50%);
+}
+
+/* Two col panels */
+.fake-panels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  flex: 1;
+  min-height: 0;
+}
+
+.fake-panel {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fp-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8px;
+  color: var(--accent);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  flex-shrink: 0;
+}
+
+/* Animated graph */
+.fake-graph {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+}
+
+.fake-graph canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Core bars */
+.fake-cores {
+  display: grid;
+  grid-template-columns: repeat(4,1fr);
+  gap: 4px;
+  flex: 1;
+}
+
+.fake-core {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.fc-bar {
+  width: 100%;
+  height: 50px;
+  background: var(--bg3);
+  border-radius: 3px;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.fc-fill {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  background: linear-gradient(to top, var(--accent2), var(--accent));
+  border-radius: 2px;
+  transition: height 1s ease;
+}
+
+.fc-lbl {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 7px;
+  color: var(--dim);
+}
+
+/* ── Section shared ── */
+section {
+  padding: 100px 60px;
+  position: relative;
+}
+
+.section-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--accent);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.section-label::before {
+  content: '';
+  width: 24px; height: 1px;
+  background: var(--accent);
+}
+
+.section-title {
+  font-size: clamp(32px, 4vw, 48px);
+  font-weight: 800;
+  letter-spacing: -1px;
+  line-height: 1.1;
+  margin-bottom: 16px;
+}
+
+.section-title span { color: var(--accent); }
+
+.section-sub {
+  font-size: 16px;
+  color: var(--muted);
+  max-width: 500px;
+  line-height: 1.7;
+}
+
+/* ── Features ── */
+#features { padding: 100px 60px; }
+
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+  margin-top: 60px;
+}
+
+.feat-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 28px;
+  transition: border-color .25s, transform .25s;
+  position: relative;
+  overflow: hidden;
+  animation: fadeUp 0.6s ease both;
+}
+
+.feat-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 0%, rgba(181,122,255,0.05), transparent 70%);
+  opacity: 0;
+  transition: opacity .3s;
+}
+
+.feat-card:hover { border-color: var(--accent2); transform: translateY(-4px); }
+.feat-card:hover::after { opacity: 1; }
+
+.feat-icon {
+  width: 48px; height: 48px;
+  border-radius: 12px;
+  background: rgba(181,122,255,0.1);
+  border: 1px solid rgba(181,122,255,0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  margin-bottom: 18px;
+}
+
+.feat-title {
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.feat-desc {
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+/* ── Tools ── */
+#tools { background: var(--bg2); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+
+.tools-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 60px;
+  margin-top: 60px;
+  align-items: center;
+}
+
+.tool-item {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.tool-entry {
+  display: flex;
+  gap: 16px;
+  padding: 20px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  transition: border-color .2s;
+  cursor: default;
+}
+
+.tool-entry:hover { border-color: var(--accent2); }
+
+.te-icon {
+  width: 40px; height: 40px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: rgba(181,122,255,0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+}
+
+.te-name {
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.te-desc { font-size: 13px; color: var(--muted); line-height: 1.6; }
+
+/* Tool visual mockup */
+.tool-mockup {
+  background: var(--bg3);
+  border: 1px solid var(--border2);
+  border-radius: 14px;
+  padding: 20px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  line-height: 1.8;
+  overflow: hidden;
+}
+
+.tm-title {
+  font-size: 9px;
+  color: var(--accent);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tm-ok   { color: var(--green); }
+.tm-acc  { color: var(--accent3); }
+.tm-dim  { color: var(--muted); }
+.tm-ylw  { color: var(--yellow); }
+
+/* ── Stats band ── */
+#stats-band {
+  padding: 60px;
+  background: var(--bg);
+}
+
+.stats-band-inner {
+  display: grid;
+  grid-template-columns: repeat(4,1fr);
+  gap: 2px;
+  max-width: 900px;
+  margin: 0 auto;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.sb-item {
+  padding: 36px 28px;
+  background: var(--bg2);
+  text-align: center;
+  border-right: 1px solid var(--border);
+}
+
+.sb-item:last-child { border-right: none; }
+
+.sb-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 36px;
+  font-weight: 700;
+  color: var(--accent);
+  text-shadow: 0 0 30px rgba(181,122,255,0.4);
+  line-height: 1;
+  margin-bottom: 6px;
+}
+
+.sb-lbl { font-size: 13px; color: var(--muted); }
+
+/* ── Download ── */
+#download {
+  padding: 120px 60px;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+}
+
+#download::before {
+  content: '';
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%,-50%);
+  width: 800px; height: 600px;
+  background: radial-gradient(ellipse, rgba(138,63,255,0.1) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.dl-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+.dl-version {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: 2px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  padding: 6px 16px;
+  border-radius: 99px;
+}
+
+.dl-title {
+  font-size: clamp(36px,5vw,60px);
+  font-weight: 800;
+  letter-spacing: -1.5px;
+  line-height: 1.1;
+}
+
+.dl-title span { color: var(--accent); }
+
+.dl-sub {
+  font-size: 16px;
+  color: var(--muted);
+  max-width: 440px;
+  line-height: 1.7;
+}
+
+.dl-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: linear-gradient(135deg, var(--accent2), var(--accent));
+  color: #fff;
+  text-decoration: none;
+  padding: 18px 44px;
+  border-radius: 12px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  box-shadow: 0 0 60px rgba(138,63,255,0.5), 0 8px 40px rgba(0,0,0,0.5);
+  transition: transform .2s, box-shadow .2s;
+  margin-top: 10px;
+}
+
+.dl-btn:hover {
+  transform: translateY(-3px) scale(1.02);
+  box-shadow: 0 0 80px rgba(181,122,255,0.6), 0 12px 50px rgba(0,0,0,0.6);
+}
+
+.dl-note {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--dim);
+  letter-spacing: 1px;
+}
+
+/* ── Footer ── */
+footer {
+  background: var(--bg2);
+  border-top: 1px solid var(--border);
+  padding: 36px 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.foot-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  color: var(--accent);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+}
+
+.foot-right {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--dim);
+}
+
+/* ── Scroll animations ── */
+.reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 0.7s ease, transform 0.7s ease;
+}
+.reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* stagger children */
+.reveal-stagger > * {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.5s ease, transform 0.5s ease;
+}
+.reveal-stagger.visible > *:nth-child(1) { opacity:1; transform:none; transition-delay:0s; }
+.reveal-stagger.visible > *:nth-child(2) { opacity:1; transform:none; transition-delay:0.08s; }
+.reveal-stagger.visible > *:nth-child(3) { opacity:1; transform:none; transition-delay:0.16s; }
+.reveal-stagger.visible > *:nth-child(4) { opacity:1; transform:none; transition-delay:0.24s; }
+.reveal-stagger.visible > *:nth-child(5) { opacity:1; transform:none; transition-delay:0.32s; }
+.reveal-stagger.visible > *:nth-child(6) { opacity:1; transform:none; transition-delay:0.40s; }
+
+/* ── Responsive ── */
+@media (max-width: 768px) {
+  nav { padding: 16px 24px; }
+  .nav-links { display: none; }
+  section, #features, #stats-band, #download, footer { padding: 60px 24px; }
+  .tools-grid { grid-template-columns: 1fr; gap: 30px; }
+  .stats-band-inner { grid-template-columns: repeat(2,1fr); }
+  .fake-sidebar { display: none; }
+  footer { flex-direction: column; gap: 12px; text-align: center; }
+}
+</style>
+</head>
+<body>
+
+<!-- Nav -->
+<nav>
+  <a class="nav-brand" href="#">
+    <div class="nav-dot"></div>
+    <span class="nav-name">SysMon</span>
+  </a>
+  <ul class="nav-links">
+    <li><a href="#features">Features</a></li>
+    <li><a href="#tools">Tools</a></li>
+    <li><a href="#download">Download</a></li>
+    <li><a href="https://www.mediafire.com/file/dkol0ntk9a45tmq/SysMon_Setup_2.0.0.exe/file" class="nav-dl">Download v2.0</a></li>
+  </ul>
+</nav>
+
+<!-- Hero -->
+<section id="hero">
+  <div class="hero-grid"></div>
+  <div class="hero-content">
+    <div class="hero-badge">
+      <div class="badge-dot"></div>
+      v2.0.0 — Now Available
+    </div>
+    <div class="hero-title">
+      <div class="t-white">Know your</div>
+      <div class="t-purple">system.</div>
+    </div>
+    <p class="hero-sub">
+      A sleek, real-time system monitor for Windows. Track CPU, RAM, scan your network, rename files in bulk, and look up DNS records — all from one beautiful app.
+    </p>
+    <div class="hero-btns">
+      <a href="https://www.mediafire.com/file/dkol0ntk9a45tmq/SysMon_Setup_2.0.0.exe/file" class="btn-primary">
+        ⬇ Download for Windows
+      </a>
+      <a href="#features" class="btn-ghost">
+        Explore Features →
+      </a>
+    </div>
+    <div class="hero-meta">
+      <span>Windows 10/11</span>
+      <span>·</span>
+      <span>Free</span>
+      <span>·</span>
+      <span>No install required</span>
+    </div>
+  </div>
+</section>
+
+<!-- App Preview -->
+<div id="preview">
+  <div class="preview-glow"></div>
+  <div class="app-frame">
+    <!-- Fake titlebar -->
+    <div class="frame-bar">
+      <div class="frame-dots">
+        <div class="frame-dot fd-r"></div>
+        <div class="frame-dot fd-y"></div>
+        <div class="frame-dot fd-g"></div>
+      </div>
+      <div class="frame-title">
+        <div class="frame-dot-live"></div>
+        SYSMON
+      </div>
+      <div style="width:52px"></div>
+    </div>
+
+    <!-- Fake app body -->
+    <div class="frame-body">
+      <!-- Fake sidebar -->
+      <div class="fake-sidebar">
+        <div class="fs-section">Monitor</div>
+        <div class="fs-item active">📊 Dashboard</div>
+        <div style="height:1px;background:var(--border);margin:6px 16px"></div>
+        <div class="fs-section">Tools</div>
+        <div class="fs-item">✏️ File Renamer</div>
+        <div class="fs-item">📡 Network Scanner</div>
+        <div class="fs-item">🔍 DNS / IP Lookup</div>
+      </div>
+
+      <!-- Fake content -->
+      <div class="fake-main">
+        <!-- Stat cards -->
+        <div class="fake-stats">
+          <div class="fake-stat">
+            <div class="fs-lbl">CPU USAGE</div>
+            <div class="fs-val" id="demo-cpu">--<small>%</small></div>
+            <div class="fs-ring">
+              <svg style="transform:rotate(-90deg)" width="44" height="44" viewBox="0 0 44 44">
+                <circle fill="none" stroke="var(--border)" stroke-width="3.5" cx="22" cy="22" r="18"/>
+                <circle fill="none" stroke="var(--accent)" stroke-width="3.5" stroke-linecap="round"
+                  cx="22" cy="22" r="18"
+                  stroke-dasharray="113.1"
+                  stroke-dashoffset="113.1"
+                  id="demo-cpu-ring"
+                  style="filter:drop-shadow(0 0 5px var(--accent));transition:stroke-dashoffset 1s ease"/>
+              </svg>
+            </div>
+          </div>
+          <div class="fake-stat">
+            <div class="fs-lbl">RAM USAGE</div>
+            <div class="fs-val" id="demo-ram">--<small>%</small></div>
+            <div class="fs-ring">
+              <svg style="transform:rotate(-90deg)" width="44" height="44" viewBox="0 0 44 44">
+                <circle fill="none" stroke="var(--border)" stroke-width="3.5" cx="22" cy="22" r="18"/>
+                <circle fill="none" stroke="var(--accent)" stroke-width="3.5" stroke-linecap="round"
+                  cx="22" cy="22" r="18"
+                  stroke-dasharray="113.1"
+                  stroke-dashoffset="113.1"
+                  id="demo-ram-ring"
+                  style="filter:drop-shadow(0 0 5px var(--accent));transition:stroke-dashoffset 1s ease"/>
+              </svg>
+            </div>
+          </div>
+          <div class="fake-stat">
+            <div class="fs-lbl">GPU USAGE</div>
+            <div class="fs-val" style="color:var(--dim)">N/A<small></small></div>
+            <div class="fs-ring">
+              <svg style="transform:rotate(-90deg)" width="44" height="44" viewBox="0 0 44 44">
+                <circle fill="none" stroke="var(--border)" stroke-width="3.5" cx="22" cy="22" r="18"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panels -->
+        <div class="fake-panels">
+          <div class="fake-panel">
+            <div class="fp-title">CPU HISTORY</div>
+            <div class="fake-graph">
+              <canvas id="demo-graph"></canvas>
+            </div>
+          </div>
+          <div class="fake-panel">
+            <div class="fp-title">CORE LOAD</div>
+            <div class="fake-cores" id="demo-cores"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Features -->
+<section id="features">
+  <div class="reveal">
+    <div class="section-label">What's included</div>
+    <h2 class="section-title">Everything you need to<br/><span>monitor your system</span></h2>
+  </div>
+  <div class="features-grid reveal-stagger">
+    <div class="feat-card">
+      <div class="feat-icon">📊</div>
+      <div class="feat-title">Real-Time Dashboard</div>
+      <p class="feat-desc">Live CPU and RAM graphs with 60-second history, per-core load bars, and ring gauges that update every second.</p>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon">🎬</div>
+      <div class="feat-title">Animated Splash Screen</div>
+      <p class="feat-desc">A polished startup experience with a smooth loading animation every time you launch the app.</p>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon">✏️</div>
+      <div class="feat-title">Bulk File Renamer</div>
+      <p class="feat-desc">Open any folder and rename hundreds of files at once using prefix, suffix, and find-and-replace patterns.</p>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon">📡</div>
+      <div class="feat-title">Network Scanner</div>
+      <p class="feat-desc">Scan your local subnet for active hosts and open ports. Auto-detects your subnet with live ping latency results.</p>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon">🔍</div>
+      <div class="feat-title">DNS / IP Lookup</div>
+      <p class="feat-desc">Resolve A, MX, NS, TXT records, reverse DNS, and view all your local network interfaces in one place.</p>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon">🖤</div>
+      <div class="feat-title">Dark Purple Theme</div>
+      <p class="feat-desc">A carefully crafted dark UI with light purple accents, glow effects, and a custom frameless window design.</p>
+    </div>
+  </div>
+</section>
+
+<!-- Tools -->
+<section id="tools">
+  <div class="reveal">
+    <div class="section-label">Built-in Tools</div>
+    <h2 class="section-title">More than just a<br/><span>resource monitor</span></h2>
+    <p class="section-sub">SysMon packs a full suite of utilities right inside the app — no extra software needed.</p>
+  </div>
+
+  <div class="tools-grid reveal">
+    <div class="tool-item">
+      <div class="tool-entry">
+        <div class="te-icon">✏️</div>
+        <div>
+          <div class="te-name">File Renamer</div>
+          <div class="te-desc">Select a folder, apply prefix/suffix or find-and-replace patterns, preview changes, then rename everything in one click.</div>
+        </div>
+      </div>
+      <div class="tool-entry">
+        <div class="te-icon">📡</div>
+        <div>
+          <div class="te-name">Network Scanner</div>
+          <div class="te-desc">Scan any subnet range for hosts with open ports. Auto-detects your network and shows ping latency for each result.</div>
+        </div>
+      </div>
+      <div class="tool-entry">
+        <div class="te-icon">🔍</div>
+        <div>
+          <div class="te-name">DNS / IP Lookup</div>
+          <div class="te-desc">Full DNS record lookup (A, MX, NS, TXT), reverse DNS resolution, and a local interface viewer with MAC addresses.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DNS mockup -->
+    <div class="tool-mockup">
+      <div class="tm-title">DNS / IP Lookup — google.com</div>
+      <span class="tm-acc">▸ A / AAAA Records</span><br/>
+      &nbsp;&nbsp;<span class="tm-ok">142.250.80.46</span>&nbsp;&nbsp;<span class="tm-dim">(IPv4)</span><br/>
+      &nbsp;&nbsp;<span class="tm-ok">2607:f8b0:4004::200e</span>&nbsp;&nbsp;<span class="tm-dim">(IPv6)</span><br/><br/>
+      <span class="tm-acc">▸ Reverse DNS</span><br/>
+      &nbsp;&nbsp;<span class="tm-ok">lga34s32-in-f14.1e100.net</span><br/><br/>
+      <span class="tm-acc">▸ MX Records</span><br/>
+      &nbsp;&nbsp;<span class="tm-ylw">smtp.google.com</span>&nbsp;&nbsp;<span class="tm-dim">priority 10</span><br/><br/>
+      <span class="tm-acc">▸ NS Records</span><br/>
+      &nbsp;&nbsp;<span class="tm-ylw">ns1.google.com</span><br/>
+      &nbsp;&nbsp;<span class="tm-ylw">ns2.google.com</span><br/><br/>
+      <span class="tm-acc">▸ TXT Records</span><br/>
+      &nbsp;&nbsp;<span class="tm-dim">v=spf1 include:_spf.google.com ~all</span>
+    </div>
+  </div>
+</section>
+
+<!-- Stats band -->
+<div id="stats-band">
+  <div class="stats-band-inner reveal-stagger">
+    <div class="sb-item">
+      <div class="sb-num">4</div>
+      <div class="sb-lbl">Built-in Tools</div>
+    </div>
+    <div class="sb-item">
+      <div class="sb-num">1s</div>
+      <div class="sb-lbl">Refresh Rate</div>
+    </div>
+    <div class="sb-item">
+      <div class="sb-num">60s</div>
+      <div class="sb-lbl">History Graph</div>
+    </div>
+    <div class="sb-item">
+      <div class="sb-num">Free</div>
+      <div class="sb-lbl">Always</div>
+    </div>
+  </div>
+</div>
+
+<!-- Download -->
+<section id="download">
+  <div class="dl-inner reveal">
+    <div class="dl-version">Version 2.0.0 — Windows x64</div>
+    <h2 class="dl-title">Ready to<br/><span>get started?</span></h2>
+    <p class="dl-sub">Download SysMon for free. No account, no subscription, no nonsense.</p>
+    <a href="https://www.mediafire.com/file/dkol0ntk9a45tmq/SysMon_Setup_2.0.0.exe/file" class="dl-btn">
+      ⬇ &nbsp;Download SysMon v2.0.0
+    </a>
+    <div class="dl-note">Windows 10 / 11 · x64 · Free forever</div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer>
+  <div class="foot-brand">
+    <div class="nav-dot"></div>
+    SysMon
+  </div>
+  <div class="foot-right">v2.0.0 · Built with Electron</div>
+</footer>
+
+<script>
+// ── Scroll reveal ─────────────────────────────────────────────────────────────
+const obs = new IntersectionObserver((entries) => {
+  entries.forEach(e => { if(e.isIntersecting) e.target.classList.add('visible'); });
+}, { threshold: 0.1 });
+
+document.querySelectorAll('.reveal, .reveal-stagger').forEach(el => obs.observe(el));
+
+// ── Demo animated preview ─────────────────────────────────────────────────────
+const cpuData = Array(40).fill(0).map(()=>Math.random()*60+15);
+const ramData = Array(40).fill(0).map(()=>Math.random()*30+45);
+let demoTick = 0;
+
+// Init core bars
+const coresEl = document.getElementById('demo-cores');
+for(let i=0;i<8;i++){
+  coresEl.innerHTML += `<div class="fake-core">
+    <div class="fc-bar"><div class="fc-fill" id="dc-${i}" style="height:${Math.random()*70+10}%"></div></div>
+    <div class="fc-lbl">C${i}</div>
+  </div>`;
+}
+
+// Graph canvas
+const canvas = document.getElementById('demo-graph');
+let ctx;
+
+function setupDemoCanvas(){
+  const dpr = window.devicePixelRatio||1;
+  canvas.width  = canvas.parentElement.clientWidth  * dpr;
+  canvas.height = canvas.parentElement.clientHeight * dpr;
+  ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+}
+
+function drawDemoGraph(){
+  if(!ctx) return;
+  const w = canvas.parentElement.clientWidth;
+  const h = canvas.parentElement.clientHeight;
+  ctx.clearRect(0,0,w,h);
+
+  // Grid
+  ctx.strokeStyle='rgba(255,255,255,0.03)'; ctx.lineWidth=1;
+  for(let i=0;i<=4;i++){ const y=h/4*i; ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke(); }
+
+  const step = w/(cpuData.length-1);
+  const color = '#b57aff';
+  const g = ctx.createLinearGradient(0,0,0,h);
+  g.addColorStop(0, color+'44'); g.addColorStop(1, color+'00');
+  ctx.fillStyle=g; ctx.beginPath(); ctx.moveTo(0,h);
+  cpuData.forEach((v,i)=>ctx.lineTo(i*step, h-(v/100)*h));
+  ctx.lineTo((cpuData.length-1)*step,h); ctx.closePath(); ctx.fill();
+
+  ctx.strokeStyle=color; ctx.lineWidth=2; ctx.lineJoin='round';
+  ctx.shadowColor=color; ctx.shadowBlur=10;
+  ctx.beginPath();
+  cpuData.forEach((v,i)=>{ const x=i*step,y=h-(v/100)*h; i?ctx.lineTo(x,y):ctx.moveTo(x,y); });
+  ctx.stroke(); ctx.shadowBlur=0;
+}
+
+function setDemoRing(id, pct){
+  const el = document.getElementById(id);
+  if(el) el.style.strokeDashoffset = 113.1 - (pct/100)*113.1;
+}
+
+function demoUpdate(){
+  demoTick++;
+
+  // Simulate CPU fluctuation
+  const newCPU = Math.max(5, Math.min(95, cpuData[cpuData.length-1] + (Math.random()-0.5)*12));
+  cpuData.push(newCPU); cpuData.shift();
+
+  const newRAM = Math.max(30, Math.min(90, ramData[ramData.length-1] + (Math.random()-0.5)*3));
+  ramData.push(newRAM); ramData.shift();
+
+  const dispCPU = Math.round(newCPU);
+  const dispRAM = Math.round(newRAM);
+
+  document.getElementById('demo-cpu').innerHTML = dispCPU+'<small>%</small>';
+  document.getElementById('demo-ram').innerHTML = dispRAM+'<small>%</small>';
+  setDemoRing('demo-cpu-ring', dispCPU);
+  setDemoRing('demo-ram-ring', dispRAM);
+
+  drawDemoGraph();
+
+  // Animate cores
+  for(let i=0;i<8;i++){
+    const b = document.getElementById('dc-'+i);
+    if(b && demoTick % (i+2) === 0){
+      b.style.height = Math.max(5, Math.min(95, parseFloat(b.style.height) + (Math.random()-0.5)*20))+'%';
+    }
+  }
+}
+
+setupDemoCanvas();
+drawDemoGraph();
+setDemoRing('demo-cpu-ring', 42);
+setDemoRing('demo-ram-ring', 61);
+document.getElementById('demo-cpu').innerHTML = '42<small>%</small>';
+document.getElementById('demo-ram').innerHTML = '61<small>%</small>';
+
+setInterval(demoUpdate, 1200);
+window.addEventListener('resize', ()=>{ setupDemoCanvas(); drawDemoGraph(); });
+</script>
+</body>
+</html>
